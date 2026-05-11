@@ -13,8 +13,12 @@ The project was refactored from an algorithm visualizer into a small, focused 2D
 - Terrain semantics: plain, forest, water, mountain, and wall.
 - Dynamic target movement and obstacle painting.
 - Automatic path recalculation when the map or target changes.
-- Optional A\* debug overlay for visited nodes, frontier, and final path.
-- Benchmark metrics for execution time, visited nodes, path length, path cost, max open set size, and recalculation count.
+- Drag-and-drop NPC spawn and target placement.
+- Interpolated NPC locomotion over tile-based A\* waypoints.
+- Optional A\* debug overlay for visited nodes, frontier, final path, and NPC movement trail.
+- G/H weight tuning and configurable diagonal movement cost.
+- Benchmark metrics for execution time, visited nodes, path length, path cost, max open set size, closed set size, estimated memory usage, and recalculation count.
+- A\* vs Dijkstra comparison mode on the same map.
 
 ## Tech Stack
 
@@ -41,9 +45,15 @@ app/
 ### Core Layers
 
 - **Pathfinding engine**: wraps the existing `aStar()` service with `findNpcPath()`.
-- **Simulation system**: manages NPC movement, target movement, terrain painting, and path recalculation.
+- **Simulation system**: manages interpolated NPC movement, target movement, terrain painting, and path recalculation.
 - **Visualization layer**: renders the 2D grid, NPC, target, path, terrain, and debug overlay.
-- **Benchmark system**: records measurable A\* behavior for analysis in the report.
+- **Benchmark system**: records measurable A\* behavior and compares A\* against Dijkstra for analysis in the report.
+
+## Notes For The Report
+
+- Path planning remains tile-based, while NPC locomotion is rendered with `requestAnimationFrame` interpolation between waypoints.
+- Estimated memory is a deterministic proxy based on visited nodes, max open set size, and path length; it is not a browser heap measurement.
+- Dijkstra is implemented through the same pathfinding engine by setting heuristic weight to `0`, which keeps the comparison controlled on the same map and movement rules.
 
 ## Running Locally
 

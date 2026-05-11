@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { NpcLayer } from '~/components/simulation/npc-layer';
 import { PathOverlay } from '~/components/simulation/path-overlay';
 import { TerrainCell } from '~/components/simulation/terrain-cell';
 import { useSimulationContext } from '~/simulation/simulation-context';
@@ -28,13 +29,31 @@ export function SimulationBoard() {
 
     return new Set(debugData.frontier.at(-1)?.map((node) => stringifyPos(...node.pos)) ?? []);
   }, [debugData, pathfinding.showDebugOverlay]);
+  const trailSet = useMemo(
+    () =>
+      new Set(state.showMovementTrail ? npc.motion.trail.map((pos) => stringifyPos(...pos)) : []),
+    [npc.motion.trail, state.showMovementTrail]
+  );
 
   function interact(pos: [number, number]) {
+    if (state.draggingEntity) {
+      dispatch({ type: 'DROP_ENTITY', payload: pos });
+      return;
+    }
+
     dispatch({
       type: state.interactionMode === 'move_target' ? 'MOVE_TARGET' : 'PAINT_TERRAIN',
       payload: pos,
     });
   }
+
+  const npcStyle = {
+    top: `${(npc.renderPosition.row / world.rows) * 100}%`,
+    left: `${(npc.renderPosition.col / world.cols) * 100}%`,
+    width: `${100 / world.cols}%`,
+    height: `${100 / world.rows}%`,
+    transform: 'scale(0.78)',
+  };
 
   return (
     <section className="flex min-w-0 flex-col gap-4">
@@ -53,8 +72,13 @@ export function SimulationBoard() {
       </div>
 
       <div
-        className="grid w-full max-w-[min(78vh,720px)] gap-1 self-center rounded-lg border border-slate-300 bg-slate-100 p-2 shadow-sm"
+        className="relative grid w-full max-w-[min(78vh,720px)] gap-1 self-center rounded-lg border border-slate-300 bg-slate-100 p-2 shadow-sm"
         style={{ gridTemplateColumns: `repeat(${world.cols}, minmax(0, 1fr))` }}
+        onPointerLeave={() => {
+          if (state.draggingEntity) {
+            dispatch({ type: 'CANCEL_DRAG_ENTITY' });
+          }
+        }}
       >
         {world.cells.flatMap((row) =>
           row.map((cell) => {
@@ -68,17 +92,30 @@ export function SimulationBoard() {
                 isPath={pathSet.has(key)}
                 isVisited={visitedSet.has(key)}
                 isFrontier={frontierSet.has(key)}
+                isTrail={trailSet.has(key)}
                 onInteract={interact}
+                onEntityDragStart={(entity) =>
+                  dispatch({ type: 'START_DRAG_ENTITY', payload: entity })
+                }
               />
             );
           })
         )}
+        <NpcLayer
+          label="NPC current position"
+          style={npcStyle}
+          onPointerDown={(event) => {
+            event.stopPropagation();
+            dispatch({ type: 'START_DRAG_ENTITY', payload: 'npc' });
+          }}
+        />
       </div>
 
       <PathOverlay
         pathLength={npc.pathState.currentPath.length}
         status={npc.pathState.resultStatus}
         debugEnabled={pathfinding.showDebugOverlay}
+        trailEnabled={state.showMovementTrail}
       />
     </section>
   );

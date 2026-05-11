@@ -9,7 +9,7 @@ export function SimulationControls() {
     <section className="rounded-lg border border-slate-200 bg-white p-4">
       <div className="mb-3 flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-slate-950">Simulation</h2>
+          <h2 className="text-base font-semibold text-slate-950">Simulation Runtime</h2>
           <p className="text-xs text-slate-500">Run the NPC along the current A* path.</p>
         </div>
         <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">
@@ -51,6 +51,19 @@ export function SimulationControls() {
           <RotateCcwIcon />
           Reset
         </Button>
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-slate-600">
+        <div className="rounded-md bg-slate-50 p-2">
+          <div>Waypoint</div>
+          <strong className="text-slate-950">
+            {state.npc.pathState.currentPathIndex + 1}/{state.npc.pathState.currentPath.length || 0}
+          </strong>
+        </div>
+        <div className="rounded-md bg-slate-50 p-2">
+          <div>Path status</div>
+          <strong className="text-slate-950">{state.npc.pathState.resultStatus}</strong>
+        </div>
       </div>
     </section>
   );

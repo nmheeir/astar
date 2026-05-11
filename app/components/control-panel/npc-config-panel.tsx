@@ -12,7 +12,22 @@ export function NpcConfigPanel() {
 
   return (
     <section className="rounded-lg border border-slate-200 bg-white p-4">
-      <h2 className="mb-3 text-base font-semibold text-slate-950">NPC & Map Tools</h2>
+      <h2 className="mb-3 text-base font-semibold text-slate-950">NPC Controller & Map Editor</h2>
+
+      <div className="mb-4 grid grid-cols-2 gap-2 text-xs text-slate-600">
+        <div className="rounded-md bg-slate-50 p-2">
+          <div>NPC</div>
+          <strong className="text-slate-950">
+            {state.npc.position[0]}, {state.npc.position[1]}
+          </strong>
+        </div>
+        <div className="rounded-md bg-slate-50 p-2">
+          <div>Target</div>
+          <strong className="text-slate-950">
+            {state.target.position[0]}, {state.target.position[1]}
+          </strong>
+        </div>
+      </div>
 
       <label className="mb-4 block text-sm text-slate-700">
         <span className="mb-1 flex items-center gap-2 font-medium">
@@ -21,14 +36,17 @@ export function NpcConfigPanel() {
         </span>
         <Input
           type="range"
-          min={1}
-          max={3}
+          min={0.5}
+          max={6}
+          step={0.5}
           value={state.npc.movementSpeed}
           onChange={(event) =>
             dispatch({ type: 'SET_NPC_SPEED', payload: Number(event.currentTarget.value) })
           }
         />
-        <span className="text-xs text-slate-500">{state.npc.movementSpeed} cell per tick</span>
+        <span className="text-xs text-slate-500">
+          {state.npc.movementSpeed} cells/second with interpolated locomotion
+        </span>
       </label>
 
       <div className="mb-4 grid grid-cols-2 gap-2">

@@ -2,7 +2,6 @@ import type { Pos } from '~/types/pathfinding';
 import { cn } from '~/lib/utils';
 import type { TerrainCell as TerrainCellType } from '~/world/terrain-types';
 import { terrainDefinitions } from '~/world/terrain-types';
-import { NpcLayer } from '~/components/simulation/npc-layer';
 import { TargetMarker } from '~/components/simulation/target-marker';
 
 const terrainClasses: Record<TerrainCellType['terrainType'], string> = {
@@ -20,7 +19,9 @@ export function TerrainCell({
   isPath,
   isVisited,
   isFrontier,
+  isTrail,
   onInteract,
+  onEntityDragStart,
 }: {
   cell: TerrainCellType;
   isNpc: boolean;
@@ -28,7 +29,9 @@ export function TerrainCell({
   isPath: boolean;
   isVisited: boolean;
   isFrontier: boolean;
+  isTrail: boolean;
   onInteract: (pos: Pos) => void;
+  onEntityDragStart: (entity: 'target') => void;
 }) {
   const terrain = terrainDefinitions[cell.terrainType];
 
@@ -40,18 +43,27 @@ export function TerrainCell({
         terrainClasses[cell.terrainType],
         isVisited && 'shadow-[inset_0_0_0_2px_rgba(14,165,233,0.45)]',
         isFrontier && 'shadow-[inset_0_0_0_2px_rgba(245,158,11,0.7)]',
-        isPath && 'ring-2 ring-amber-400 ring-offset-1'
+        isPath && 'ring-2 ring-amber-400 ring-offset-1',
+        isTrail &&
+          'after:absolute after:left-1/2 after:top-1/2 after:size-2 after:-translate-x-1/2 after:-translate-y-1/2 after:rounded-full after:bg-cyan-500/60'
       )}
       aria-label={`${terrain.label} at row ${cell.pos[0]} column ${cell.pos[1]}`}
-      onClick={() => onInteract(cell.pos)}
+      onPointerUp={() => onInteract(cell.pos)}
     >
       {!isNpc && !isTarget && cell.passable && cell.movementCost > 1 && (
         <span className="absolute bottom-0.5 right-1 font-semibold text-slate-700">
           {cell.movementCost}
         </span>
       )}
-      {isNpc && <NpcLayer label="NPC current position" />}
-      {isTarget && <TargetMarker label="Target position" />}
+      {isTarget && (
+        <TargetMarker
+          label="Target position"
+          onPointerDown={(event) => {
+            event.stopPropagation();
+            onEntityDragStart('target');
+          }}
+        />
+      )}
     </button>
   );
 }

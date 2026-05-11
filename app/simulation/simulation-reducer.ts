@@ -1,5 +1,12 @@
-import { calculateSimulationPath } from '~/simulation/path-recalculation';
-import { advanceNpcOnPath } from '~/simulation/movement-system';
+import {
+  calculateBenchmarkComparison,
+  calculateSimulationPath,
+} from '~/simulation/path-recalculation';
+import {
+  advanceNpcMovement,
+  createNpcMotion,
+  movementSpeedToSegmentDuration,
+} from '~/simulation/movement-system';
 import { getMapPreset } from '~/simulation/map-presets';
 import type { NPC } from '~/simulation/npc-types';
 import type { SimulationAction, SimulationState } from '~/simulation/simulation-types';
@@ -10,12 +17,15 @@ import { isWorldPosPassable, setTerrainAt } from '~/world/grid-utils';
 const defaultPreset = getMapPreset('training-ground');
 
 function createNpc(position: Pos): NPC {
+  const movementSpeed = 2;
+
   return {
     id: 'npc-scout',
     name: 'Scout NPC',
     position,
+    renderPosition: { row: position[0], col: position[1] },
     spawnPosition: position,
-    movementSpeed: 1,
+    movementSpeed,
     state: 'idle',
     pathState: {
       currentPath: [],
@@ -24,6 +34,7 @@ function createNpc(position: Pos): NPC {
       needsRecalculation: true,
       resultStatus: 'none',
     },
+    motion: createNpcMotion(position, movementSpeed),
   };
 }
 
@@ -41,12 +52,14 @@ function createInitialState(presetId = defaultPreset.id): SimulationState {
       autoRecalculate: true,
       showDebugOverlay: true,
     },
-    benchmark: { latest: null, history: [] },
+    benchmark: { latest: null, history: [], comparison: null },
     debugData: null,
     isRunning: false,
     tick: 0,
     selectedTerrain: 'wall',
     interactionMode: 'move_target',
+    draggingEntity: null,
+    showMovementTrail: true,
     recalculationCount: 0,
   };
 }
@@ -67,6 +80,7 @@ function applyPathResult(state: SimulationState): SimulationState {
     debugData: result.debugData,
     benchmark: result.metrics
       ? {
+          ...state.benchmark,
           latest: result.metrics,
           history: [result.metrics, ...state.benchmark.history].slice(0, 8),
         }
@@ -74,7 +88,13 @@ function applyPathResult(state: SimulationState): SimulationState {
     npc: {
       ...state.npc,
       state:
-        resultStatus === 'not_found' ? 'no_path' : currentPath.length <= 1 ? 'arrived' : 'moving',
+        resultStatus === 'not_found'
+          ? 'no_path'
+          : currentPath.length <= 1
+            ? 'arrived'
+            : state.isRunning
+              ? 'moving'
+              : 'idle',
       pathState: {
         currentPath,
         currentPathIndex: Math.max(0, currentPathIndex),
@@ -82,12 +102,38 @@ function applyPathResult(state: SimulationState): SimulationState {
         needsRecalculation: false,
         resultStatus,
       },
+      motion: {
+        ...state.npc.motion,
+        from: null,
+        to: null,
+        progress: 0,
+        segmentDurationMs: movementSpeedToSegmentDuration(state.npc.movementSpeed),
+      },
     },
   };
 }
 
 function resetToPreset(presetId: string): SimulationState {
   return createInitialState(presetId);
+}
+
+function maybeRecalculate(state: SimulationState): SimulationState {
+  return state.pathfinding.autoRecalculate ? applyPathResult(state) : state;
+}
+
+function markNpcForRecalculation(state: SimulationState): SimulationState {
+  return {
+    ...state,
+    npc: {
+      ...state.npc,
+      state: 'idle',
+      pathState: { ...state.npc.pathState, needsRecalculation: true },
+    },
+  };
+}
+
+function clampNumber(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
 }
 
 export function simulationReducer(
@@ -104,25 +150,55 @@ export function simulationReducer(
     case 'RESET_SIMULATION':
       return resetToPreset(state.world.presetId);
     case 'TICK_SIMULATION': {
-      const tickedState = { ...state, tick: state.tick + 1 };
       const pathReadyState =
-        tickedState.npc.pathState.needsRecalculation && tickedState.pathfinding.autoRecalculate
-          ? applyPathResult(tickedState)
-          : tickedState;
+        state.npc.pathState.needsRecalculation && state.pathfinding.autoRecalculate
+          ? applyPathResult(state)
+          : state;
+      const npc = advanceNpcMovement(
+        pathReadyState.npc,
+        pathReadyState.world,
+        movementSpeedToSegmentDuration(pathReadyState.npc.movementSpeed)
+      );
+      return {
+        ...pathReadyState,
+        tick: pathReadyState.tick + 1,
+        isRunning: npc.state !== 'arrived' && npc.state !== 'no_path',
+        npc,
+      };
+    }
+    case 'ADVANCE_SIMULATION_FRAME': {
+      const pathReadyState =
+        state.npc.pathState.needsRecalculation && state.pathfinding.autoRecalculate
+          ? applyPathResult(state)
+          : state;
 
       if (!pathReadyState.isRunning) {
         return pathReadyState;
       }
 
-      const npc = advanceNpcOnPath(pathReadyState.npc, pathReadyState.world);
+      const npc = advanceNpcMovement(
+        pathReadyState.npc,
+        pathReadyState.world,
+        action.payload.deltaMs
+      );
+
       return {
         ...pathReadyState,
+        tick: pathReadyState.tick + 1,
         isRunning: npc.state !== 'arrived' && npc.state !== 'no_path',
         npc,
       };
     }
     case 'RECALCULATE_PATH':
       return applyPathResult(state);
+    case 'RUN_BENCHMARK_COMPARISON':
+      return {
+        ...state,
+        benchmark: {
+          ...state.benchmark,
+          comparison: calculateBenchmarkComparison(state),
+        },
+      };
     case 'MOVE_TARGET': {
       if (
         !isWorldPosPassable(state.world, action.payload) ||
@@ -141,14 +217,49 @@ export function simulationReducer(
         },
       };
 
-      return state.pathfinding.autoRecalculate ? applyPathResult(movedState) : movedState;
+      return maybeRecalculate(movedState);
+    }
+    case 'MOVE_NPC_SPAWN': {
+      if (
+        !isWorldPosPassable(state.world, action.payload) ||
+        isSamePos(action.payload, state.target.position)
+      ) {
+        return state;
+      }
+
+      const npc = {
+        ...state.npc,
+        position: action.payload,
+        renderPosition: { row: action.payload[0], col: action.payload[1] },
+        spawnPosition: action.payload,
+        state: 'idle' as const,
+        pathState: {
+          ...state.npc.pathState,
+          currentPath: [],
+          currentPathIndex: 0,
+          needsRecalculation: true,
+          resultStatus: 'none' as const,
+        },
+        motion: createNpcMotion(action.payload, state.npc.movementSpeed),
+      };
+
+      return maybeRecalculate({
+        ...state,
+        npc,
+        debugData: null,
+        isRunning: false,
+      });
     }
     case 'SET_NPC_SPEED':
       return {
         ...state,
         npc: {
           ...state.npc,
-          movementSpeed: Math.max(1, Math.min(3, Math.round(action.payload))),
+          movementSpeed: clampNumber(action.payload, 0.5, 6),
+          motion: {
+            ...state.npc.motion,
+            segmentDurationMs: movementSpeedToSegmentDuration(clampNumber(action.payload, 0.5, 6)),
+          },
         },
       };
     case 'SET_HEURISTIC': {
@@ -160,7 +271,7 @@ export function simulationReducer(
           pathState: { ...state.npc.pathState, needsRecalculation: true },
         },
       };
-      return state.pathfinding.autoRecalculate ? applyPathResult(nextState) : nextState;
+      return maybeRecalculate(nextState);
     }
     case 'SET_DIAGONAL_MODE': {
       const diagonal =
@@ -169,7 +280,9 @@ export function simulationReducer(
           : ({
               allowed: true,
               cornerCutting: action.payload,
-              diagonalMultiplier: Math.SQRT2,
+              diagonalMultiplier: state.pathfinding.diagonal.allowed
+                ? state.pathfinding.diagonal.diagonalMultiplier
+                : Math.SQRT2,
             } as const);
       const nextState = {
         ...state,
@@ -179,7 +292,49 @@ export function simulationReducer(
           pathState: { ...state.npc.pathState, needsRecalculation: true },
         },
       };
-      return state.pathfinding.autoRecalculate ? applyPathResult(nextState) : nextState;
+      return maybeRecalculate(nextState);
+    }
+    case 'SET_DIAGONAL_MULTIPLIER': {
+      if (!state.pathfinding.diagonal.allowed) {
+        return state;
+      }
+      const nextState = markNpcForRecalculation({
+        ...state,
+        pathfinding: {
+          ...state.pathfinding,
+          diagonal: {
+            ...state.pathfinding.diagonal,
+            diagonalMultiplier: clampNumber(action.payload, 1, 2),
+          },
+        },
+      });
+      return maybeRecalculate(nextState);
+    }
+    case 'SET_G_WEIGHT': {
+      const nextState = markNpcForRecalculation({
+        ...state,
+        pathfinding: {
+          ...state.pathfinding,
+          weights: {
+            ...state.pathfinding.weights,
+            gWeight: clampNumber(action.payload, 0, 3),
+          },
+        },
+      });
+      return maybeRecalculate(nextState);
+    }
+    case 'SET_H_WEIGHT': {
+      const nextState = markNpcForRecalculation({
+        ...state,
+        pathfinding: {
+          ...state.pathfinding,
+          weights: {
+            ...state.pathfinding.weights,
+            hWeight: clampNumber(action.payload, 0, 3),
+          },
+        },
+      });
+      return maybeRecalculate(nextState);
     }
     case 'SET_AUTO_RECALCULATE':
       return {
@@ -191,10 +346,43 @@ export function simulationReducer(
         ...state,
         pathfinding: { ...state.pathfinding, showDebugOverlay: action.payload },
       };
+    case 'SET_MOVEMENT_TRAIL':
+      return { ...state, showMovementTrail: action.payload };
     case 'SET_SELECTED_TERRAIN':
       return { ...state, selectedTerrain: action.payload };
     case 'SET_INTERACTION_MODE':
       return { ...state, interactionMode: action.payload };
+    case 'START_DRAG_ENTITY':
+      return { ...state, draggingEntity: action.payload, isRunning: false };
+    case 'DROP_ENTITY': {
+      if (state.draggingEntity === 'npc') {
+        return {
+          ...simulationReducer(
+            { ...state, draggingEntity: null },
+            {
+              type: 'MOVE_NPC_SPAWN',
+              payload: action.payload,
+            }
+          ),
+          draggingEntity: null,
+        };
+      }
+      if (state.draggingEntity === 'target') {
+        return {
+          ...simulationReducer(
+            { ...state, draggingEntity: null },
+            {
+              type: 'MOVE_TARGET',
+              payload: action.payload,
+            }
+          ),
+          draggingEntity: null,
+        };
+      }
+      return state;
+    }
+    case 'CANCEL_DRAG_ENTITY':
+      return { ...state, draggingEntity: null };
     case 'PAINT_TERRAIN': {
       const world = setTerrainAt(state.world, action.payload, state.selectedTerrain, [
         state.npc.position,
@@ -215,7 +403,7 @@ export function simulationReducer(
         },
       };
 
-      return state.pathfinding.autoRecalculate ? applyPathResult(nextState) : nextState;
+      return maybeRecalculate(nextState);
     }
     case 'LOAD_MAP_PRESET':
       return resetToPreset(action.payload);

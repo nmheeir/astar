@@ -6,6 +6,7 @@ import {
   useEffect,
   useMemo,
   useReducer,
+  useRef,
 } from 'react';
 import { initialSimulationState, simulationReducer } from '~/simulation/simulation-reducer';
 import type { SimulationAction, SimulationState } from '~/simulation/simulation-types';
@@ -20,6 +21,7 @@ const SimulationContext = createContext<SimulationContextType | null>(null);
 
 export function SimulationProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(simulationReducer, initialSimulationState);
+  const lastFrameTimeRef = useRef<number | null>(null);
 
   useEffect(() => {
     dispatch({ type: 'RECALCULATE_PATH' });
@@ -27,13 +29,24 @@ export function SimulationProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!state.isRunning) {
+      lastFrameTimeRef.current = null;
       return;
     }
 
-    const delay = Math.max(100, 500 / state.npc.movementSpeed);
-    const id = window.setInterval(() => dispatch({ type: 'TICK_SIMULATION' }), delay);
-    return () => window.clearInterval(id);
-  }, [state.isRunning, state.npc.movementSpeed]);
+    let frameId: number;
+
+    function animate(timestamp: number) {
+      const lastFrameTime = lastFrameTimeRef.current ?? timestamp;
+      const deltaMs = Math.min(timestamp - lastFrameTime, 100);
+      lastFrameTimeRef.current = timestamp;
+      dispatch({ type: 'ADVANCE_SIMULATION_FRAME', payload: { deltaMs } });
+      frameId = window.requestAnimationFrame(animate);
+    }
+
+    frameId = window.requestAnimationFrame(animate);
+
+    return () => window.cancelAnimationFrame(frameId);
+  }, [state.isRunning]);
 
   const value = useMemo(() => ({ state, dispatch }), [state, dispatch]);
 

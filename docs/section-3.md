@@ -53,7 +53,7 @@ Sức mạnh và tốc độ của A\* phụ thuộc rất lớn vào cấu trú
 
 - Con trỏ `parent_node` lưu vết Node trước đó để truy xuất ngược (backtrack) đường đi tối ưu khi chạm đích.
 
-- **Hàng đợi ưu tiên (Priority Queue - Min Binary Heap):** Được sử dụng để quản lý tập hợp các Node đang xét (Frontier / Open Set). Việc sử dụng Binary heap giúp tối ưu hóa thời gian trích xuất Node có giá trị $f(n)$ nhỏ nhất về $O(1)$ và cập nhật Node mới với chi phí $O(\log |V|)$. Đây là yếu tố quyết định giúp A\* đạt hiệu suất cao trong môi trường game thời gian thực.
+- **Hàng đợi ưu tiên (Priority Queue - Min Binary Heap):** Được sử dụng để quản lý tập hợp các Node đang xét (Frontier / Open Set). Việc sử dụng Binary heap cho phép xem Node có giá trị $f(n)$ nhỏ nhất với chi phí $O(1)$, còn thao tác trích xuất Node nhỏ nhất, thêm Node mới hoặc cập nhật độ ưu tiên có chi phí $O(\log |V|)$. Đây là yếu tố quyết định giúp A\* đạt hiệu suất cao trong môi trường game thời gian thực.
 
 - **Tập Đã duyệt (Closed Set):** Sử dụng cấu trúc dữ liệu Hash Set hoặc một mảng boolean 2D tương ứng với kích thước lưới. Cấu trúc này cho phép kiểm tra trạng thái một Node đã được duyệt hay chưa với thời gian $O(1)$, ngăn chặn vòng lặp vô hạn.
 
@@ -70,6 +70,8 @@ Khi NPC nhận lệnh truy đuổi hoặc di chuyển, module AI sẽ gọi hàm
 
 **Giai đoạn 2: Thực thi di chuyển (Locomotion)**
 Khi A\* hoàn tất, một danh sách các Waypoints được trả về. `NPC Controller` sẽ nội suy vị trí hiện tại của NPC và di chuyển nó tịnh tiến về phía Waypoint tiếp theo. Nếu trong quá trình di chuyển, mục tiêu thay đổi vị trí hoặc xuất hiện vật cản mới (Dynamic obstacles), hệ thống sẽ vô hiệu hóa đường đi cũ và gọi lại Giai đoạn 1.
+
+Trong phần cài đặt web, logic điều hướng vẫn hoạt động trên lưới tile-based để bảo toàn tính rõ ràng của thuật toán A\*. Tuy nhiên, vị trí hiển thị của NPC được nội suy bằng `requestAnimationFrame`, giúp mô phỏng chuyển động mượt giữa hai waypoint liên tiếp mà không cần xây dựng một game engine hoàn chỉnh.
 
 ## 3.6. Thiết kế giao diện người dùng và Công cụ Debug
 
@@ -89,7 +91,7 @@ Các tiêu chí đánh giá trọng tâm bao gồm:
 
 - **Thời gian thực thi (Runtime):** Đo lường bằng phần nghìn giây (ms) tổng thời gian CPU cần thiết để tìm ra đường đi. Chỉ số này chứng minh tốc độ phản hồi của AI. Các nghiên cứu chỉ ra A\* với heuristic tốt có thể cải thiện tốc độ từ $1.37\times$ đến $1.91\times$ so với Dijkstra.
 
-- **Mức tiêu thụ bộ nhớ (Peak Memory):** Đánh giá lượng RAM cực đại hệ thống cấp phát cho Hàng đợi ưu tiên và Danh sách đã duyệt. Mục tiêu là chứng minh A\* không đòi hỏi thêm tài nguyên không gian bất thường so với Dijkstra.
+- **Mức tiêu thụ bộ nhớ (Peak Memory):** Đánh giá lượng RAM cực đại hệ thống cấp phát cho Hàng đợi ưu tiên và Danh sách đã duyệt. Trong phạm vi ứng dụng web phục vụ đồ án, hệ thống sử dụng một chỉ số ước lượng bộ nhớ (estimated memory proxy) dựa trên số Node đã duyệt, kích thước Open Set lớn nhất và độ dài đường đi. Mục tiêu là chứng minh A\* không đòi hỏi thêm tài nguyên không gian bất thường so với Dijkstra.
 
 - **Nỗ lực tìm kiếm (Node Expansions):** Số lượng các đỉnh thực tế mà thuật toán phải lấy ra khỏi Hàng đợi để xét. Đây là thước đo cốt lõi chứng minh tính ưu việt của hàm heuristic trong việc thu gọn không gian đồ thị và tối ưu hóa xử lý vòng lặp so với việc lan truyền mù của Dijkstra.
 
