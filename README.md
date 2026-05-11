@@ -1,125 +1,62 @@
-# A\* and Friends: Pathfinding Visualizer
+# A\* and Friends: NPC Navigation Simulation
 
-<div style="display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-bottom: 20px;">
-  <img src="https://img.shields.io/badge/React-19.1.0-61DAFB?style=for-the-badge&logo=react" alt="React" />
-  <img src="https://img.shields.io/badge/TypeScript-5.8.3-3178C6?style=for-the-badge&logo=typescript" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/TailwindCSS-4.1.4-06B6D4?style=for-the-badge&logo=tailwindcss" alt="TailwindCSS" />
-  <img src="https://img.shields.io/badge/Vitest-3.1.4-6E9F18?style=for-the-badge&logo=vitest" alt="Vitest" />
-</div>
+A React + TypeScript web app for the university report topic:
 
-<p style="text-align: center; margin-bottom: 24px;">
-  <strong>A high-performance, fully customizable grid-based pathfinding visualizer</strong> featuring multiple search algorithms, comprehensive configuration options, and real-time animation capabilities designed for educational purposes, algorithmic exploration, and technical demonstration.
-</p>
+**Ứng dụng thuật toán A\* trong điều hướng NPC trong game 2D**
 
-<div style="display: flex; justify-content: center; margin-bottom: 32px;">
-  <a href="https://astarandfriends.io/" target="_blank">
-    <img src="https://img.shields.io/badge/🚀_Live_Demo-Visit_Site-FF5757?style=for-the-badge" alt="Live Demo" />
-  </a>
-</div>
+The project was refactored from an algorithm visualizer into a small, focused 2D NPC navigation simulation. It keeps the original A\* implementation, but presents it through game AI concepts: NPC, target, terrain, obstacles, path recalculation, movement state, and benchmark metrics.
 
-<p style="text-align: center; font-size: 0.95rem; color: gray; margin-bottom: 32px;">
-  Note: While fully functional on mobile devices, the application is optimized for desktop environments to provide the best grid interaction experience.
-</p>
+## What This Project Demonstrates
 
-## Learn to Build This
+- A tile-based 2D game map represented as a weighted grid.
+- One NPC that uses A\* to navigate toward a target.
+- Terrain semantics: plain, forest, water, mountain, and wall.
+- Dynamic target movement and obstacle painting.
+- Automatic path recalculation when the map or target changes.
+- Optional A\* debug overlay for visited nodes, frontier, and final path.
+- Benchmark metrics for execution time, visited nodes, path length, path cost, max open set size, and recalculation count.
 
-Want to understand how this application was built? Check out the comprehensive course that walks through creating this
-pathfinding visualizer from scratch:
+## Tech Stack
 
-**[Learn Advanced React By Building a Pathfinding Visualizer](https://renado.gitbook.io/advanced-react-pathfinding)**
+- React 19
+- TypeScript
+- React Router 7
+- TailwindCSS
+- shadcn/Radix UI primitives
+- Vitest
 
-## Overview
+## Architecture
 
-This application provides real-time visualization of pathfinding algorithms operating on interactive grids. It serves as
-an educational tool for computer science students, algorithm enthusiasts, and software developers seeking to understand
-the mechanics of spatial search algorithms.
+The app is intentionally small and report-friendly. It does not use a large game engine.
 
-## Core Features
+```txt
+app/
+  pathfinding/   A* wrapper, pathfinding request/result types, metrics adapter
+  simulation/    NPC state, movement system, path recalculation, reducer, presets
+  world/         Terrain model, grid-world helpers, cost-grid conversion
+  benchmark/     Benchmark metric types and summaries
+  components/    Simulation board and control panels
+```
 
-### Supported Algorithms
+### Core Layers
 
-- **A\* Search**: An informed search algorithm utilizing both path cost and heuristic evaluation with adjustable
-  weighting parameters
-- **Dijkstra's Algorithm**: A graph search algorithm that finds the shortest path between nodes using cumulative path
-  costs
-- **Greedy Best-First Search**: A heuristic-driven search algorithm that prioritizes nodes based on estimated distance
-  to the goal
-- **Breadth-First Search**: A fundamental graph traversal algorithm implemented through weight parameter configuration
+- **Pathfinding engine**: wraps the existing `aStar()` service with `findNpcPath()`.
+- **Simulation system**: manages NPC movement, target movement, terrain painting, and path recalculation.
+- **Visualization layer**: renders the 2D grid, NPC, target, path, terrain, and debug overlay.
+- **Benchmark system**: records measurable A\* behavior for analysis in the report.
 
-### Unified Algorithm Framework
-
-All pathfinding algorithms operate within a single mathematical framework:
-
-> **f(n) = g(n) × gWeight + h(n) × hWeight**
-
-This architectural approach enables seamless algorithm transitions through parameter adjustment without requiring code
-modifications, facilitating real-time algorithm comparison and analysis.
-
-### Visualization and Control System
-
-- **Variable Speed Control**: Animation speed adjustment ranging from 0.5× to 10× normal speed
-- **Timeline Navigation**: Precise control over algorithm execution state with scrubbing capabilities
-- **Comprehensive Playback Controls**: Standard media controls including play, pause, restart, and skip-to-solution
-- **Dual Visualization Modes**:
-    - **Snapshot Mode**: Displays complete algorithm state at discrete time intervals
-    - **Granular Mode**: Provides detailed step-by-step visualization for comprehensive analysis
-
-### Grid Interaction Capabilities
-
-- **Interactive Grid Modification**: Direct manipulation of grid properties through drag-and-drop interface
-- **Dynamic Node Configuration**: Real-time adjustment of start and goal positions
-- **Obstacle Creation**: Support for complex maze and barrier configurations
-- **Procedural Generation**: Automated creation of randomized grid environments
-- **Movement Configuration Options**:
-    - **Orthogonal Movement**: Traditional four-directional movement (cardinal directions only)
-    - **Strict Diagonal Movement**: Diagonal movement permitted only when adjacent cells are passable
-    - **Permissive Diagonal Movement**: Diagonal movement allowed with relaxed adjacency constraints
-- **Configurable Movement Costs**: Adjustable diagonal movement penalties (default: √2)
-
-### Visual Feedback System
-
-- **Path Preview Functionality**: Real-time path visualization through mouse interaction
-- **State-Based Color Coding**: Visual distinction between explored nodes, frontier nodes, and optimal paths
-- **Responsive Interface Design**: Adaptive layout supporting multiple device form factors
-
-### Heuristic Configuration
-
-Multiple distance calculation methods are supported:
-
-- **Manhattan Distance**: Optimal for orthogonal movement patterns
-- **Euclidean Distance**: True geometric distance calculation
-- **Octile Distance**: Specialized for grids supporting diagonal movement at cost √2
-- **Chebyshev Distance**: Uniform cost distance metric for all movement directions
-
-Algorithm behavior can be precisely tuned through intuitive weight adjustment controls.
-
-### User Interface Design
-
-- **Centralized Control Panel**: Consolidated settings interface for streamlined user experience
-- **Modular Feature System**: Selective activation of functionality based on user requirements
-
-### Quality Assurance
-
-- **Comprehensive Test Suite**: Extensive unit and integration testing using Vitest framework
-- **Continuous Integration**: Automated testing pipeline ensuring code quality and reliability
-
-## Technical Architecture
-
-- **Frontend Framework**: React 19 with React Router for navigation and TailwindCSS with shadcn/ui for styling
-- **State Management**: Custom React hooks and context providers for efficient state handling
-- **Animation System**: Purpose-built timeline engine providing precise playback control
-- **Testing Framework**: Vitest for comprehensive test coverage
-- **Deployment Pipeline**: GitHub Actions for automated testing and continuous deployment
-
-## Installation and Setup
-
-To run the application locally, execute the following commands:
+## Running Locally
 
 ```bash
-git clone https://github.com/renadope/astar-and-friends.git
-cd astar-and-friends
 pnpm install
 pnpm run dev
 ```
 
-The application will be available at the default development server address.
+## Testing
+
+```bash
+pnpm test
+pnpm run typecheck
+```
+
+The test suite covers the original A\* behavior plus the new NPC path wrapper, movement system, terrain grid logic, map presets, and benchmark metrics.
