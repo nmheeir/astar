@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { DownloadIcon, TimerIcon } from 'lucide-react';
+import { BarChart3Icon, DownloadIcon, TimerIcon } from 'lucide-react';
+import { Link } from 'react-router';
 import { createBenchmarkCsv, createBenchmarkJson } from '~/benchmark/benchmark-export';
+import { saveLatestBenchmarkResult } from '~/benchmark/benchmark-storage';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { summarizeBenchmarkHistory } from '~/benchmark/benchmark-summary';
@@ -99,6 +101,7 @@ export function BenchmarkPanel() {
 
       if (message.type === 'complete') {
         setBatchResult(message.result);
+        saveLatestBenchmarkResult(message.result);
         setBatchProgress({
           completed: message.result.config.iterations,
           total: message.result.config.iterations,
@@ -323,6 +326,12 @@ export function BenchmarkPanel() {
                 {batchResult.config.cols} · {formatNumber(batchResult.durationMs, 1)} ms
               </div>
               <div className="flex gap-1">
+                <Button type="button" size="sm" variant="outline" asChild>
+                  <Link to="/benchmark-analysis">
+                    <BarChart3Icon className="size-3.5" />
+                    Analysis
+                  </Link>
+                </Button>
                 <Button
                   type="button"
                   size="sm"

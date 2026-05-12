@@ -10,11 +10,16 @@ import {
   runBenchmarkBatchAsync,
   summarizeMetric,
 } from '~/benchmark/batch-benchmark-runner';
+import { createBenchmarkAnalysis, createRunAnalysis } from '~/benchmark/benchmark-analysis';
 import { runBenchmarkComparison } from '~/pathfinding/a-star';
 import { aStar } from '~/services/aStar';
 import { createRandomMap } from '~/simulation/random-map';
 import { manhattan } from '~/utils/heuristics';
 import { terrainToWeightGrid } from '~/world/grid-utils';
+import {
+  loadLatestBenchmarkResult,
+  saveLatestBenchmarkResult,
+} from '~/benchmark/benchmark-storage';
 
 describe('benchmark metrics', () => {
   it('reflects the underlying A* debug data', () => {
@@ -132,4 +137,100 @@ describe('benchmark metrics', () => {
       )
     ).rejects.toBeInstanceOf(BenchmarkCancelledError);
   });
+
+  it('derives run-level benchmark analysis metrics', () => {
+    const run = createRunAnalysis({
+      iteration: 1,
+      mapSeed: 'analysis-seed',
+      astarStatus: 'found',
+      dijkstraStatus: 'found',
+      astar: {
+        executionTimeMs: 2,
+        visitedNodes: 25,
+        pathLength: 10,
+        totalCost: 11,
+        maxOpenSetSize: 5,
+        recalculationCount: 0,
+        closedSetSize: 25,
+        estimatedMemoryBytes: 100,
+      },
+      dijkstra: {
+        executionTimeMs: 10,
+        visitedNodes: 100,
+        pathLength: 10,
+        totalCost: 10,
+        maxOpenSetSize: 6,
+        recalculationCount: 0,
+        closedSetSize: 100,
+        estimatedMemoryBytes: 400,
+      },
+    });
+
+    expect(run?.speedup).toBe(5);
+    expect(run?.visitedReductionPercent).toBe(75);
+    expect(run?.memoryReductionPercent).toBe(75);
+    expect(run?.costDeltaPercent).toBe(10);
+    expect(run?.isOptimal).toBe(false);
+  });
+
+  it('summarizes benchmark analysis and prioritizes cost outliers', () => {
+    const result = runBenchmarkBatch({
+      iterations: 4,
+      rows: 8,
+      cols: 8,
+      seed: 'analysis-batch',
+      heuristicName: 'manhattan',
+      diagonal: { allowed: false },
+      weights: { name: 'A*', gWeight: 1, hWeight: 1 },
+    });
+    const adjusted = {
+      ...result,
+      runs: result.runs.map((run, index) =>
+        index === 0 && run.astar
+          ? { ...run, astar: { ...run.astar, totalCost: (run.dijkstra?.totalCost ?? 1) * 1.25 } }
+          : run
+      ),
+    };
+
+    const analysis = createBenchmarkAnalysis(adjusted);
+
+    expect(analysis.runs).toHaveLength(4);
+    expect(analysis.nonOptimalCount).toBeGreaterThanOrEqual(1);
+    expect(analysis.worstCostPenaltyPercent).toBeGreaterThanOrEqual(25);
+    expect(analysis.outlierRuns[0].iteration).toBe(1);
+  });
+
+  it('stores and safely loads the latest batch benchmark result', () => {
+    const storage = new MapStorage();
+    const result = runBenchmarkBatch({
+      iterations: 1,
+      rows: 8,
+      cols: 8,
+      seed: 'storage-batch',
+      heuristicName: 'manhattan',
+      diagonal: { allowed: false },
+      weights: { name: 'A*', gWeight: 1, hWeight: 1 },
+    });
+
+    expect(saveLatestBenchmarkResult(result, storage)).toBe(true);
+    expect(loadLatestBenchmarkResult(storage)?.config.seed).toBe('storage-batch');
+
+    storage.setItem('astar.latestBenchmarkResult', '{"runs":');
+    expect(loadLatestBenchmarkResult(storage)).toBeNull();
+
+    storage.setItem('astar.latestBenchmarkResult', JSON.stringify({ runs: [] }));
+    expect(loadLatestBenchmarkResult(storage)).toBeNull();
+  });
 });
+
+class MapStorage {
+  private values = new Map<string, string>();
+
+  getItem(key: string) {
+    return this.values.get(key) ?? null;
+  }
+
+  setItem(key: string, value: string) {
+    this.values.set(key, value);
+  }
+}
