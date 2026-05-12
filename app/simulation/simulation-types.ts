@@ -32,6 +32,7 @@ export type SimulationAction =
   | { type: 'START_SIMULATION' }
   | { type: 'PAUSE_SIMULATION' }
   | { type: 'RESET_SIMULATION' }
+  | { type: 'RANDOMIZE_MAP' }
   | { type: 'TICK_SIMULATION' }
   | { type: 'ADVANCE_SIMULATION_FRAME'; payload: { deltaMs: number } }
   | { type: 'RECALCULATE_PATH' }

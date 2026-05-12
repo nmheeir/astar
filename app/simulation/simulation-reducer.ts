@@ -8,6 +8,7 @@ import {
   movementSpeedToSegmentDuration,
 } from '~/simulation/movement-system';
 import { getMapPreset } from '~/simulation/map-presets';
+import { createRandomMap } from '~/simulation/random-map';
 import type { NPC } from '~/simulation/npc-types';
 import type { SimulationAction, SimulationState } from '~/simulation/simulation-types';
 import type { Pos } from '~/types/pathfinding';
@@ -149,6 +150,36 @@ export function simulationReducer(
       return { ...state, isRunning: false };
     case 'RESET_SIMULATION':
       return resetToPreset(state.world.presetId);
+    case 'RANDOMIZE_MAP': {
+      const randomMap = createRandomMap(state.world.rows, state.world.cols);
+      const npc = {
+        ...state.npc,
+        position: randomMap.npcSpawn,
+        renderPosition: { row: randomMap.npcSpawn[0], col: randomMap.npcSpawn[1] },
+        spawnPosition: randomMap.npcSpawn,
+        state: 'idle' as const,
+        pathState: {
+          currentPath: [],
+          currentPathIndex: 0,
+          lastCalculatedAtTick: state.tick,
+          needsRecalculation: true,
+          resultStatus: 'none' as const,
+        },
+        motion: createNpcMotion(randomMap.npcSpawn, state.npc.movementSpeed),
+      };
+
+      return maybeRecalculate({
+        ...state,
+        world: randomMap.world,
+        npc,
+        target: { ...state.target, position: randomMap.target },
+        benchmark: { latest: null, history: [], comparison: null },
+        debugData: null,
+        isRunning: false,
+        draggingEntity: null,
+        recalculationCount: 0,
+      });
+    }
     case 'TICK_SIMULATION': {
       const pathReadyState =
         state.npc.pathState.needsRecalculation && state.pathfinding.autoRecalculate
