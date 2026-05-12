@@ -1,3 +1,4 @@
+import { AlgorithmVisualizationSection } from '~/components/algorithm-visualization/algorithm-visualization-section';
 import type { Route } from './+types/home';
 import { NpcNavigationPanel } from '~/components/control-panel/npc-navigation-panel';
 import { SimulationBoard } from '~/components/simulation/simulation-board';
@@ -29,6 +30,7 @@ function Main() {
         <SimulationBoard />
         <NpcNavigationPanel />
       </div>
+      {/* <AlgorithmVisualizationSection /> */}
     </main>
   );
 }

@@ -17,6 +17,7 @@ The project was refactored from an algorithm visualizer into a small, focused 2D
 - Interpolated NPC locomotion over tile-based A\* waypoints.
 - Optional A\* debug overlay for visited nodes, frontier, final path, and NPC movement trail.
 - G/H weight tuning and configurable diagonal movement cost.
+- Dedicated Algorithm Visualization section for step-by-step A\* and Dijkstra search.
 - Benchmark metrics for execution time, visited nodes, path length, path cost, max open set size, closed set size, estimated memory usage, and recalculation count.
 - A\* vs Dijkstra comparison mode on the same map.
 
@@ -37,6 +38,7 @@ The app is intentionally small and report-friendly. It does not use a large game
 app/
   pathfinding/   A* wrapper, pathfinding request/result types, metrics adapter
   simulation/    NPC state, movement system, path recalculation, reducer, presets
+  visualization/ Step-by-step A* and Dijkstra visualization engine
   world/         Terrain model, grid-world helpers, cost-grid conversion
   benchmark/     Benchmark metric types and summaries
   components/    Simulation board and control panels
