@@ -407,7 +407,20 @@ function drawComparisonBars(
   size: { width: number; height: number },
   result: BenchmarkBatchResult
 ) {
-  const box = plotBox(size);
+  const compact = size.width < 520;
+  const paddingX = compact ? 18 : 28;
+  const top = 34;
+  const bottom = size.height - 24;
+  const labelWidth = compact ? 74 : 108;
+  const valueWidth = compact ? 92 : 180;
+  const barGap = compact ? 12 : 18;
+  const labelX = paddingX;
+  const barLeft = labelX + labelWidth + barGap;
+  const valueLeft = size.width - paddingX - valueWidth;
+  const barRight = Math.max(barLeft, valueLeft - (compact ? 12 : 24));
+  const barMaxWidth = Math.max(48, barRight - barLeft);
+  const astarValueX = valueLeft;
+  const dijkstraValueX = valueLeft + (compact ? 48 : 92);
   const rows = [
     {
       label: 'P50 time',
@@ -434,29 +447,38 @@ function drawComparisonBars(
       format: (value: number) => `${formatNumber(value, 0)}KB`,
     },
   ];
-  const rowHeight = box.height / rows.length;
+  const rowHeight = (bottom - top) / rows.length;
 
   ctx.fillStyle = chartColors.text;
-  ctx.font = '12px Inter, sans-serif';
-  ctx.fillText('A*', box.right - 116, box.top - 8);
-  ctx.fillText('Dijkstra', box.right - 70, box.top - 8);
+  ctx.font = '600 12px Inter, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('A*', astarValueX, top - 14);
+  ctx.fillText('Dijkstra', dijkstraValueX, top - 14);
 
   rows.forEach((row, index) => {
-    const y = box.top + index * rowHeight + 18;
+    const rowCenter = top + index * rowHeight + rowHeight / 2;
+    const astarY = rowCenter - 12;
+    const dijkstraY = rowCenter + 6;
     const max = Math.max(row.astar, row.dijkstra, 1);
-    const astarWidth = (row.astar / max) * (box.width - 140);
-    const dijkstraWidth = (row.dijkstra / max) * (box.width - 140);
+    const astarWidth = (row.astar / max) * barMaxWidth;
+    const dijkstraWidth = (row.dijkstra / max) * barMaxWidth;
 
     ctx.fillStyle = chartColors.text;
-    ctx.fillText(row.label, box.left, y + 8);
+    ctx.font = '12px Inter, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(row.label, labelX, rowCenter);
     ctx.fillStyle = chartColors.astar;
-    ctx.fillRect(box.left + 88, y, astarWidth, 9);
+    ctx.fillRect(barLeft, astarY, astarWidth, 9);
     ctx.fillStyle = chartColors.dijkstra;
-    ctx.fillRect(box.left + 88, y + 14, dijkstraWidth, 9);
+    ctx.fillRect(barLeft, dijkstraY, dijkstraWidth, 9);
     ctx.fillStyle = chartColors.text;
-    ctx.fillText(row.format(row.astar), box.right - 116, y + 8);
-    ctx.fillText(row.format(row.dijkstra), box.right - 70, y + 22);
+    ctx.fillText(row.format(row.astar), astarValueX, rowCenter);
+    ctx.fillText(row.format(row.dijkstra), dijkstraValueX, rowCenter);
   });
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
 }
 
 function plotBox(size: { width: number; height: number }) {
