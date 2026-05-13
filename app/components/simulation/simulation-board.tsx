@@ -1,9 +1,24 @@
-import { useMemo } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import { NpcLayer } from '~/components/simulation/npc-layer';
 import { PathOverlay } from '~/components/simulation/path-overlay';
 import { TerrainCell } from '~/components/simulation/terrain-cell';
 import { useSimulationContext } from '~/simulation/simulation-context';
 import { isSamePos, stringifyPos } from '~/utils/grid-helpers';
+
+const BOARD_PADDING_REM = 0.5;
+const BOARD_GAP_REM = 0.25;
+
+function getTrackPlacement(position: number, count: number) {
+  const fixedSpaceRem = BOARD_PADDING_REM * 2 + BOARD_GAP_REM * (count - 1);
+  const trackPercent = 100 / count;
+  const offsetPercent = (position / count) * 100;
+  const offsetRem = BOARD_PADDING_REM + position * BOARD_GAP_REM - (position / count) * fixedSpaceRem;
+
+  return {
+    start: `calc(${offsetPercent}% + ${offsetRem}rem)`,
+    size: `calc(${trackPercent}% - ${fixedSpaceRem / count}rem)`,
+  };
+}
 
 export function SimulationBoard() {
   const { state, dispatch } = useSimulationContext();
@@ -47,11 +62,13 @@ export function SimulationBoard() {
     });
   }
 
-  const npcStyle = {
-    top: `${(npc.renderPosition.row / world.rows) * 100}%`,
-    left: `${(npc.renderPosition.col / world.cols) * 100}%`,
-    width: `${100 / world.cols}%`,
-    height: `${100 / world.rows}%`,
+  const npcColumnPlacement = getTrackPlacement(npc.renderPosition.col, world.cols);
+  const npcRowPlacement = getTrackPlacement(npc.renderPosition.row, world.rows);
+  const npcStyle: CSSProperties = {
+    top: npcRowPlacement.start,
+    left: npcColumnPlacement.start,
+    width: npcColumnPlacement.size,
+    height: npcRowPlacement.size,
     transform: 'scale(0.78)',
   };
 
